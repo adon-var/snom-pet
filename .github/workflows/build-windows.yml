@@ -23,7 +23,7 @@ jobs:
       - name: Build SnomPet.exe & SHA-256 Checksum
         shell: pwsh
         run: |
-          pyinstaller --noconfirm --onefile --windowed --name "SnomPet" --icon="snom_icon.png" snom_pet.py
+          pyinstaller --noconfirm --onefile --windowed --name "SnomPet" --icon="snom_icon.png" --add-data "snom_sprite.png;." snom_pet.py
           $hash = (Get-FileHash -Algorithm SHA256 dist\SnomPet.exe).Hash
           "$hash  SnomPet.exe" | Out-File -Encoding ascii dist\SnomPet.exe.sha256
       - name: Publish Plug-and-Play Windows Release
