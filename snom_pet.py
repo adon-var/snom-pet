@@ -42,7 +42,61 @@ PALETTE = {
     "M": QColor(72, 112, 158),
 }
 
+def _resource_path(rel_path: str) -> str:
+    base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(base, rel_path)
+
+_SNOM_PIXMAP_CACHE = None
+
+def _get_snom_pixmap():
+    global _SNOM_PIXMAP_CACHE
+    if _SNOM_PIXMAP_CACHE is None:
+        p = _resource_path("snom_sprite.png")
+        pm = QPixmap(p) if os.path.exists(p) else QPixmap()
+        _SNOM_PIXMAP_CACHE = pm
+    return _SNOM_PIXMAP_CACHE
+
 def draw_pixel_snom(painter: QPainter, px_size: int = 3, sleeping: bool = False, petted: bool = False, powered: bool = False, emotion: str = "normal"):
+    pm = _get_snom_pixmap()
+    if not pm.isNull():
+        scale = px_size / 3.0
+        w = int(round(pm.width() * scale))
+        h = int(round(pm.height() * scale))
+        ox, oy = -w // 2, -h // 2 + int(round(4 * scale))
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
+        painter.drawPixmap(ox, oy, w, h, pm)
+
+        # Overlay subtle emotion & Starf power effects directly onto the official sprite
+        painter.setPen(Qt.PenStyle.NoPen)
+        if powered:
+            painter.setBrush(QColor(255, 230, 90, 75))
+            painter.drawEllipse(ox, oy, w, h)
+        elif emotion == "angry":
+            painter.setBrush(QColor(240, 60, 75, 70))
+            painter.drawEllipse(ox, oy, w, h)
+            # Red anime anger mark on forehead
+            ax, ay = ox + int(w * 0.62), oy + int(h * 0.22)
+            painter.fillRect(ax, ay, 8, 3, QColor(235, 45, 55))
+            painter.fillRect(ax + 3, ay - 3, 3, 9, QColor(235, 45, 55))
+        elif emotion == "sick":
+            painter.setBrush(QColor(110, 215, 135, 75))
+            painter.drawEllipse(ox, oy, w, h)
+
+        # Eye expressions (official sprite eye is on right side around x=78%, y=72%)
+        ex, ey = ox + int(w * 0.77), oy + int(h * 0.71)
+        if sleeping or emotion == "sick":
+            painter.fillRect(ex - 4, ey - 3, 9, 7, QColor(248, 250, 254))
+            painter.setPen(QPen(QColor(34, 48, 72), 2))
+            painter.drawLine(ex - 3, ey + 1, ex + 4, ey + 1)
+        elif petted or emotion == "happy":
+            painter.fillRect(ex - 4, ey - 4, 9, 8, QColor(248, 250, 254))
+            painter.setPen(QPen(QColor(34, 48, 72), 2))
+            painter.drawLine(ex - 3, ey + 1, ex, ey - 2)
+            painter.drawLine(ex, ey - 2, ex + 3, ey + 1)
+        painter.restore()
+        return
+
     w = len(SNOM_SPRITE[0]) * px_size
     h = len(SNOM_SPRITE) * px_size
     ox, oy = -w // 2, -h // 2
@@ -471,7 +525,7 @@ class SnomPet(QWidget):
         self.ai_timer.start(7500)
 
     def floor_y(self):
-        return QApplication.primaryScreen().availableGeometry().bottom() - 148
+        return QApplication.primaryScreen().availableGeometry().bottom() - 168
 
     def _move_and_orient(self, nx: int, ny: int):
         dx = nx - self.pos().x()
