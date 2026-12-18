@@ -1,19 +1,14 @@
 import os
+import io
 import math
 import wave
 import struct
-import random
 import tempfile
 import threading
 import subprocess
 import shutil
 
 def _synth_and_play(segments, volume=0.26):
-    """
-    Synthesizes authentic retro Pokemon-style audio with frequency slides, vibrato, and LFSR noise.
-    Each segment is a tuple: (f_start, f_end, duration, mode, vibrato_hz)
-    mode: 'pulse25' (classic GB duty cycle), 'triangle', 'noise'
-    """
     def _worker():
         try:
             sr = 22050
@@ -47,9 +42,8 @@ def _synth_and_play(segments, volume=0.26):
 
                     frames.extend(struct.pack("<h", int(max(-32767, min(32767, val * 32767)))))
 
-            fd, path = tempfile.mkstemp(suffix=".wav")
-            os.close(fd)
-            with wave.open(path, "wb") as wf:
+            buf = io.BytesIO()
+            with wave.open(buf, "wb") as wf:
                 wf.setnchannels(1)
                 wf.setsampwidth(2)
                 wf.setframerate(sr)
@@ -57,19 +51,27 @@ def _synth_and_play(segments, volume=0.26):
 
             if os.name == "nt":
                 import winsound
-                winsound.PlaySound(path, winsound.SND_FILENAME)
+                winsound.PlaySound(buf.getvalue(), winsound.SND_MEMORY)
             else:
-                player = shutil.which("paplay") or shutil.which("aplay") or shutil.which("afplay")
-                if player:
-                    subprocess.run([player, path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            os.remove(path)
+                fd, path = tempfile.mkstemp(suffix=".wav")
+                try:
+                    os.fchmod(fd, 0o600)
+                    os.write(fd, buf.getvalue())
+                finally:
+                    os.close(fd)
+                try:
+                    player = shutil.which("paplay") or shutil.which("aplay") or shutil.which("afplay")
+                    if player:
+                        subprocess.run([player, path], shell=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                finally:
+                    if os.path.exists(path):
+                        os.remove(path)
         except Exception:
             pass
 
     threading.Thread(target=_worker, daemon=True).start()
 
 def play_snom_cry():
-    """Authentic high-pitched warbling Pokemon cry with pitch slide & rapid vibrato."""
     _synth_and_play([
         (740, 1280, 0.08, "pulse25", 28),
         (1280, 960, 0.07, "pulse25", 35),
@@ -77,7 +79,6 @@ def play_snom_cry():
     ], volume=0.24)
 
 def play_ice_attack():
-    """Classic Pokemon Ice Beam / Powder Snow: shimmering crystal arpeggio + crunchy frost noise."""
     _synth_and_play([
         (1400, 2600, 0.08, "noise", 0),
         (1568, 1568, 0.04, "pulse25", 0),
@@ -87,14 +88,12 @@ def play_ice_attack():
     ], volume=0.22)
 
 def play_chomp():
-    """Classic Pokemon Berry Eat / Pickup double-chirp."""
     _synth_and_play([
         (660, 990, 0.05, "pulse25", 0),
         (990, 1320, 0.07, "pulse25", 0),
     ], volume=0.22)
 
 def play_power_berry():
-    """Classic Pokemon Item-Get / Rare Candy 4-note fanfare!"""
     _synth_and_play([
         (587, 587, 0.07, "pulse25", 0),
         (587, 587, 0.07, "pulse25", 0),
@@ -103,7 +102,6 @@ def play_power_berry():
     ], volume=0.25)
 
 def play_freeze_capture():
-    """Super-Effective Hit crunch + PokeBall Capture chime!"""
     _synth_and_play([
         (900, 320, 0.09, "noise", 0),
         (1046, 1046, 0.06, "pulse25", 0),
@@ -113,7 +111,6 @@ def play_freeze_capture():
     ], volume=0.25)
 
 def play_nap():
-    """Pokemon Center Heal / Rest soothing descending melody."""
     _synth_and_play([
         (987, 987, 0.09, "triangle", 0),
         (987, 987, 0.09, "triangle", 0),
@@ -123,7 +120,6 @@ def play_nap():
     ], volume=0.26)
 
 def play_angry():
-    """Grumpy low-pitched Pokemon screech when Snom misses a timed berry!"""
     _synth_and_play([
         (340, 220, 0.08, "pulse25", 45),
         (290, 175, 0.14, "pulse25", 55),

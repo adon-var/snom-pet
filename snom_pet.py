@@ -1121,6 +1121,7 @@ if __name__ == "__main__":
         sys.exit(0)
     QLocalServer.removeServer(server_name)
     lock_server = QLocalServer()
+    lock_server.setSocketOptions(QLocalServer.SocketOption.UserAccessOption)
     lock_server.listen(server_name)
     snom = SnomPet()
     snom.show()
